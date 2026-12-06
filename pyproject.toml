@@ -15,7 +15,27 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "import-linter>=2.17",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
+
+[tool.importlinter]
+root_package = "neuro_ephys"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers: adapters -> application -> domain"
+type = "layers"
+layers = [
+    "neuro_ephys.adapters",
+    "neuro_ephys.application",
+    "neuro_ephys.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "Domain and application do not use I/O libraries"
+type = "forbidden"
+source_modules = ["neuro_ephys.domain", "neuro_ephys.application"]
+forbidden_modules = ["spikeinterface", "pynwb", "h5py", "fastapi", "sqlalchemy"]
