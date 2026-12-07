@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 
 import pytest
+
 from neuro_ephys.domain.provenance import Provenance
 
 VALID_HASH = "a" * 64
@@ -30,11 +31,30 @@ def test_exposes_all_fields():
     assert provenance.created_at == datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
 
 
+# Checks that created_at is a datetime
+def test_rejects_non_datetime_created_at():
+    with pytest.raises(
+        ValueError, match="created_at must be a timezone-aware datetime"
+    ):
+        make_provenance(created_at="2026-12-01T10:00:00Z")  # Not a datetime object
+
+
 # Checks that a datetime without timezone information is rejected
 def test_rejects_naive_datetime():
     naive_dt = datetime(2026, 12, 1, 10, 0)  # No timezone info
-    with pytest.raises(ValueError, match="must be timezone-aware"):
+    with pytest.raises(
+        ValueError, match="created_at must be a timezone-aware datetime"
+    ):
         make_provenance(created_at=naive_dt)
+
+
+# Checks hash is a string
+def test_rejects_non_string_sha256():
+    with pytest.raises(
+        ValueError,
+        match="input_sha256 must be a str and a valid SHA256 hash in lowercase hexadecimal",
+    ):
+        make_provenance(input_sha256=12345)  # Not a string
 
 
 # Checks hash is a valid SHA256 hash
@@ -45,24 +65,40 @@ def test_rejects_naive_datetime():
         "a" * 65,  # too long
         "g" * 64,  # not hexadecimal
         "A" * 64,  # uppercase
+        "a" * 64 + "\n",  # newline
         "",  # empty
     ],
 )
 def test_rejects_invalid_sha256(bad_hash):
-    with pytest.raises(ValueError, match="must be a valid SHA256 hash"):
+    with pytest.raises(
+        ValueError,
+        match="input_sha256 must be a str and a valid SHA256 hash in lowercase hexadecimal",
+    ):
         make_provenance(input_sha256=bad_hash)
 
 
 # Checks empty sorter name is rejected
 def test_rejects_empty_sorter_name():
-    with pytest.raises(ValueError, match="must be a non-empty string"):
+    with pytest.raises(ValueError, match="sorter_name must be a non-empty string"):
         make_provenance(sorter_name="")
+
+
+# Checks that sorter name is a string
+def test_sorter_name_is_string():
+    with pytest.raises(ValueError, match="sorter_name must be a non-empty string"):
+        make_provenance(sorter_name=123)
 
 
 # Checks empty version is rejected
 def test_rejects_empty_sorter_version():
-    with pytest.raises(ValueError, match="must be a non-empty string"):
+    with pytest.raises(ValueError, match="sorter_version must be a non-empty string"):
         make_provenance(sorter_version="")
+
+
+# Checks sorter version is a string
+def test_sorter_version_is_string():
+    with pytest.raises(ValueError, match="sorter_version must be a non-empty string"):
+        make_provenance(sorter_version=123)
 
 
 # Checks that parameters are copied at creation, so that later changes to the original dict don't affect the record (the assigned dict can still be edited though)
@@ -136,3 +172,11 @@ def test_equality_of_records():
 
     assert provenance1 == provenance2
     # assert hash(provenance1) == hash(provenance2) --> not in spec as for now
+
+
+# Checks that nested equal parameters give equal records
+def test_equality_of_records_with_nested_parameters():
+    provenance1 = make_provenance(parameters={"filter": {"low": 300}})
+    provenance2 = make_provenance(parameters={"filter": {"low": 300}})
+
+    assert provenance1 == provenance2
